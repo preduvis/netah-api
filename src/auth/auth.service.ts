@@ -438,6 +438,7 @@ export class AuthService {
     const payload = {
       sub: admin.id,
       email: admin.email,
+      role: 'admin',
     };
 
     const token = this.jwtService.sign(payload, {
@@ -516,6 +517,7 @@ export class AuthService {
     const finalPayload = {
       sub: admin.id,
       email: admin.email,
+      role: 'admin',
     };
 
     const token = this.jwtService.sign(finalPayload, {

@@ -4,10 +4,11 @@ import {
   SubscribeMessage,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   ConnectedSocket,
   MessageBody,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Server, Socket } from 'socket.io';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { SupportService } from './support.service';
@@ -31,7 +32,7 @@ interface AuthenticatedSocket extends Socket {
   namespace: '/support',
 })
 export class SupportGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server: Server;
@@ -44,9 +45,30 @@ export class SupportGateway
     private readonly em: EntityManager,
   ) {}
 
-  async handleConnection(client: AuthenticatedSocket) {
+  // Authenticate in socket.io middleware so unauthenticated clients get a
+  // `connect_error` instead of connecting and being kicked afterwards.
+  afterInit(server: Namespace) {
+    server.use(async (socket: AuthenticatedSocket, next) => {
+      try {
+        await this.authenticate(socket);
+        next();
+      } catch (error) {
+        console.error(
+          '[WS] ❌ Connection authentication failed:',
+          error.message,
+        );
+        next(new Error(error.message || 'Unauthorized'));
+      }
+    });
+  }
+
+  handleConnection(client: AuthenticatedSocket) {
+    console.log(`[WS] ✅ ${client.userType} connected: ${client.id}`);
+  }
+
+  private async authenticate(client: AuthenticatedSocket) {
     const em = this.em.fork();
-    try {
+    {
       const token =
         client.handshake.auth.token ||
         client.handshake.headers.authorization?.split(' ')[1];
@@ -59,28 +81,29 @@ export class SupportGateway
         throw new UnauthorizedException('No token provided');
       }
 
-      // Try to verify as user token first
+      // User and admin tokens may share a secret, so the `role` claim
+      // (set on admin tokens at login) decides which table `sub` refers to.
+      const adminSecret =
+        process.env.JWT_ADMIN_SECRET || process.env.JWT_SECRET;
       let payload: any;
       let isAdmin = false;
 
       try {
-        console.log(`[WS] Attempting to verify as user token...`);
         payload = this.jwtService.verify(token);
-        console.log(`[WS] User token verified, payload.sub:`, payload.sub);
-      } catch (error) {
-        // If user token fails, try admin token with admin secret
-        console.log(`[WS] User token failed, trying admin token...`);
+        isAdmin = payload.role === 'admin';
+      } catch {
         try {
-          payload = this.jwtService.verify(token, {
-            secret: process.env.JWT_ADMIN_SECRET || process.env.JWT_SECRET,
-          });
+          payload = this.jwtService.verify(token, { secret: adminSecret });
           isAdmin = true;
-          console.log(`[WS] Admin token verified, payload.sub:`, payload.sub);
-        } catch (adminError) {
-          console.error('[WS] Both token verifications failed');
+        } catch (err) {
+          console.error('[WS] Token verification failed:', err.message);
           throw new UnauthorizedException('Invalid token');
         }
       }
+      console.log(
+        `[WS] Token verified as ${isAdmin ? 'admin' : 'user'}, sub:`,
+        payload.sub,
+      );
 
       // Authenticate and attach user/admin to socket
       if (isAdmin) {
@@ -116,14 +139,6 @@ export class SupportGateway
         client.user = user;
         client.userType = 'user';
       }
-
-      console.log(
-        `[WS] ✅ ${client.userType} successfully authenticated and connected: ${client.id}`,
-      );
-    } catch (error) {
-      console.error('[WS] ❌ Connection authentication failed:', error.message);
-      console.error('[WS] Error stack:', error.stack);
-      client.disconnect();
     }
   }
 
