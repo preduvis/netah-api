@@ -6,6 +6,7 @@ export enum PaymentStatus {
   PENDING = 'PENDING',
   COMPLETED = 'COMPLETED', // Legacy status for completed payments
   ESCROWED = 'ESCROWED',
+  ON_HOLD = 'ON_HOLD', // Frozen by an open dispute
   RELEASED = 'RELEASED',
   REFUNDED = 'REFUNDED',
   FAILED = 'FAILED',

@@ -6,6 +6,8 @@ import { AdminAuditLog } from 'src/tasks/entities/admin-audit-log.entity';
 import { Task } from 'src/tasks/entities/task.entity';
 import { User } from 'src/users/entities/user.entity';
 import { CreateAdminDto } from './dto/create-admin.dto';
+import { instanceToPlain } from 'class-transformer';
+import { effectivePermissions } from 'src/disputes/admin-permissions';
 
 @Injectable()
 export class AdminsService {
@@ -77,8 +79,13 @@ export class AdminsService {
     return this.adminRepository.findAll();
   }
 
-  async getMe(admin: Admin): Promise<Admin> {
-    return this.findOne(admin.id);
+  async getMe(admin: Admin) {
+    const found = await this.findOne(admin.id);
+    // instanceToPlain honours @Exclude (password, 2FA secret).
+    return {
+      ...instanceToPlain(found),
+      permissions: effectivePermissions(found),
+    };
   }
 
   async remove(id: number): Promise<void> {

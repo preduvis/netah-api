@@ -24,6 +24,7 @@ import { EmailService } from 'src/email/email.service';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { CurrentUser } from 'src/auth/decorators/current-user-decorator';
 import { Admin } from './entities/admin.entity';
+import { effectivePermissions } from 'src/disputes/admin-permissions';
 
 @UseGuards(AdminJwtAuthGuard, MustChangePasswordGuard, Must2FAGuard)
 @Controller('admin/admins')
@@ -108,6 +109,7 @@ export class AdminsController {
       mustChangePassword: admin.mustChangePassword,
       createdAt: admin.createdAt,
       updatedAt: admin.updatedAt,
+      permissions: effectivePermissions(admin),
     };
   }
 

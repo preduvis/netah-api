@@ -43,6 +43,13 @@ export class Admin {
   @Property({ default: false })
   twoFactorEnabled?: boolean = false;
 
+  /**
+   * Explicit permission list (e.g. ['disputes:read']). Null = default set for
+   * every admin; see DEFAULT_ADMIN_PERMISSIONS.
+   */
+  @Property({ type: 'json', nullable: true })
+  permissions?: string[];
+
   @Property({ onCreate: () => new Date() })
   createdAt?: Date;
 

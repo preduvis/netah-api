@@ -3127,6 +3127,12 @@ export class TasksService {
       throw new BadRequestException('Payment already refunded');
     }
 
+    if (payment.status === PaymentStatus.ON_HOLD) {
+      throw new BadRequestException(
+        'Payment is frozen by an open dispute. Resolve the dispute instead.',
+      );
+    }
+
     const beforeState = {
       status: payment.status,
       refundedAt: payment.refundedAt,

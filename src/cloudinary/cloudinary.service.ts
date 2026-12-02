@@ -56,4 +56,71 @@ export class CloudinaryService {
       this.logger.error('Failed to delete image', error);
     }
   }
+
+  /**
+   * Upload a file as `authenticated` (not publicly reachable). Reads must go
+   * through signedDownloadUrl().
+   */
+  async uploadPrivate(
+    file: Express.Multer.File,
+    folder: string,
+  ): Promise<{
+    key: string;
+    resourceType: 'image' | 'video' | 'raw';
+    format?: string;
+  }> {
+    const resourceType = file.mimetype.startsWith('video/')
+      ? 'video'
+      : file.mimetype.startsWith('image/')
+        ? 'image'
+        : 'raw';
+    return new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        { folder, resource_type: resourceType, type: 'authenticated' },
+        (error, result) => {
+          if (error || !result) {
+            this.logger.error('Cloudinary private upload failed', error);
+            return reject(error || new Error('Upload failed'));
+          }
+          resolve({
+            key: result.public_id,
+            resourceType,
+            format: result.format,
+          });
+        },
+      );
+      const readable = new Readable();
+      readable.push(file.buffer);
+      readable.push(null);
+      readable.pipe(stream);
+    });
+  }
+
+  /** Short-lived signed download URL for a privately stored asset. */
+  signedDownloadUrl(
+    key: string,
+    resourceType: 'image' | 'video' | 'raw',
+    format: string | undefined,
+    ttlSeconds: number,
+  ): string {
+    return cloudinary.utils.private_download_url(key, format ?? '', {
+      resource_type: resourceType,
+      type: 'authenticated',
+      expires_at: Math.floor(Date.now() / 1000) + ttlSeconds,
+    });
+  }
+
+  async deletePrivate(
+    key: string,
+    resourceType: 'image' | 'video' | 'raw',
+  ): Promise<void> {
+    try {
+      await cloudinary.uploader.destroy(key, {
+        resource_type: resourceType,
+        type: 'authenticated',
+      });
+    } catch (error) {
+      this.logger.error('Failed to delete private asset', error);
+    }
+  }
 }

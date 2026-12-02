@@ -12,6 +12,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ProfileModule } from './profile/profile.module';
 import { EmailModule } from './email/email.module';
 import { SupportModule } from './support/support.module';
+import { DisputesModule } from './disputes/disputes.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { SupportModule } from './support/support.module';
     ProfileModule,
     EmailModule,
     SupportModule,
+    DisputesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
