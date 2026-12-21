@@ -15,6 +15,7 @@ import {
   RawBodyRequest,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import { TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -314,6 +315,7 @@ export class TasksController {
     return this.tasksService.verifyPayment(reference);
   }
 
+  @SkipThrottle() // Paystack bursts from fixed IPs; the HMAC signature authenticates it
   @Post('payments/webhook')
   async handlePaystackWebhook(
     @Headers('x-paystack-signature') signature: string,

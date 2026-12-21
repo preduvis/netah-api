@@ -29,8 +29,9 @@ export class AdminSupportController {
   @ResponseMessage('Tickets retrieved successfully!')
   @Get('tickets')
   async getAllTickets(
-    @Query('status') status?: TicketStatus,
-    @Query('assignedTo') assignedTo?: string,
+    @Query('status') status: TicketStatus | undefined,
+    @Query('assignedTo') assignedTo: string | undefined,
+    @CurrentUser() admin: Admin,
   ) {
     const filters: any = {};
 
@@ -38,8 +39,19 @@ export class AdminSupportController {
       filters.status = status;
     }
 
+    // assignedTo=me | none (unassigned queue) | <admin id>
     if (assignedTo) {
-      filters.assignedTo = +assignedTo;
+      if (assignedTo === 'me') {
+        filters.assignedTo = admin.id;
+      } else if (assignedTo === 'none') {
+        filters.assignedTo = null;
+      } else {
+        const id = Number(assignedTo);
+        if (!Number.isInteger(id) || id <= 0) {
+          throw new BadRequestException('Invalid assignedTo filter');
+        }
+        filters.assignedTo = id;
+      }
     }
 
     return this.supportService.getAllTickets(filters);
@@ -74,6 +86,17 @@ export class AdminSupportController {
       throw new BadRequestException('Invalid ticket ID');
     }
     return this.supportService.assignTicket(ticketId, admin);
+  }
+
+  @ResponseMessage('Ticket unassigned!')
+  @Post('tickets/:id/unassign')
+  @HttpCode(HttpStatus.OK)
+  async unassignTicket(@Param('id') id: string, @CurrentUser() admin: Admin) {
+    const ticketId = Number(id);
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      throw new BadRequestException('Invalid ticket ID');
+    }
+    return this.supportService.unassignTicket(ticketId, admin);
   }
 
   @ResponseMessage('Ticket updated successfully!')

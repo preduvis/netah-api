@@ -4,7 +4,11 @@ import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { User } from 'src/users/entities/user.entity';
 import { Task } from 'src/tasks/entities/task.entity';
 import { TaskBid } from 'src/tasks/entities/task-bid.entity';
-import { Payment, PaymentStatus } from 'src/tasks/entities/payment.entity';
+import {
+  IN_ESCROW_STATUSES,
+  Payment,
+  PaymentStatus,
+} from 'src/tasks/entities/payment.entity';
 import { TaskStatusEnum } from 'src/tasks/dto/create-task.dto';
 import { TaskBidStatus } from 'src/tasks/dto/create-task-bid.dto';
 import {
@@ -143,7 +147,7 @@ export class ClientDisputesService {
       status: TaskBidStatus.ACCEPTED,
     });
     const payment = bid ? await em.findOne(Payment, { taskBid: bid }) : null;
-    if (!payment || payment.status !== PaymentStatus.ESCROWED) {
+    if (!payment || !IN_ESCROW_STATUSES.includes(payment.status)) {
       throw err.bad(
         'ESCROW_NOT_HOLDABLE',
         'There are no funded escrow funds that can be held for this task',
@@ -226,7 +230,7 @@ export class ClientDisputesService {
         const payment = await tem.findOne(Payment, e.payment.id, {
           refresh: true,
         });
-        if (!payment || payment.status !== PaymentStatus.ESCROWED) {
+        if (!payment || !IN_ESCROW_STATUSES.includes(payment.status)) {
           throw err.bad(
             'ESCROW_NOT_HOLDABLE',
             'Escrow can no longer be held for this task',

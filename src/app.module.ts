@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './common/app-throttler.guard';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
@@ -13,6 +16,7 @@ import { ProfileModule } from './profile/profile.module';
 import { EmailModule } from './email/email.module';
 import { SupportModule } from './support/support.module';
 import { DisputesModule } from './disputes/disputes.module';
+import { OverviewModule } from './overview/overview.module';
 
 @Module({
   imports: [
@@ -20,6 +24,9 @@ import { DisputesModule } from './disputes/disputes.module';
       isGlobal: true,
       envFilePath: '.env',
     }),
+    // Global default: 120 requests/min per IP. Sensitive routes tighten this
+    // with @Throttle; webhooks opt out with @SkipThrottle.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     MikroOrmModule.forRoot(),
     UsersModule,
     AdminsModule,
@@ -31,8 +38,9 @@ import { DisputesModule } from './disputes/disputes.module';
     EmailModule,
     SupportModule,
     DisputesModule,
+    OverviewModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: AppThrottlerGuard }],
 })
 export class AppModule {}

@@ -19,6 +19,7 @@ import { NotificationsModule } from 'src/notifications/notifications.module';
 import { CloudinaryModule } from 'src/cloudinary/cloudinary.module';
 import { UsersModule } from 'src/users/users.module';
 import { PaystackService } from './paystack.service';
+import { AdminPaymentsService } from './admin-payments.service';
 
 @Module({
   imports: [
@@ -40,6 +41,6 @@ import { PaystackService } from './paystack.service';
     UsersModule,
   ],
   controllers: [TasksController, AdminTasksController, AdminPaymentsController],
-  providers: [TasksService, PaystackService],
+  providers: [TasksService, PaystackService, AdminPaymentsService],
 })
 export class TasksModule {}

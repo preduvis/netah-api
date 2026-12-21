@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   ForbiddenException,
@@ -103,7 +104,7 @@ export class SupportService {
 
   async getAllTickets(filters?: {
     status?: TicketStatus;
-    assignedTo?: number;
+    assignedTo?: number | null;
   }): Promise<any[]> {
     const where: any = {};
 
@@ -111,7 +112,8 @@ export class SupportService {
       where.status = filters.status;
     }
 
-    if (filters?.assignedTo) {
+    // number = that admin, null = unassigned queue
+    if (filters && filters.assignedTo !== undefined) {
       where.assignedTo = filters.assignedTo;
     }
 
@@ -234,21 +236,55 @@ export class SupportService {
     };
   }
 
+  /**
+   * "Assign to me". The ticket row is locked, so of two simultaneous clicks
+   * exactly one wins and the other gets 409 ALREADY_ASSIGNED. Taking a ticket
+   * you already own is a no-op. Closed/resolved tickets can't be taken.
+   */
   async assignTicket(ticketId: number, admin: Admin): Promise<any> {
-    const ticket = await this.ticketRepo.findOne(
-      { id: ticketId },
-      { populate: ['createdBy', 'lastUpdatedBy'] },
-    );
+    const ticket = await this.em.transactional(async (tem) => {
+      const locked = await tem.execute(
+        'select id from support_ticket where id = ? for update',
+        [ticketId],
+      );
+      const t = locked.length
+        ? await tem.findOne(
+            SupportTicket,
+            { id: ticketId },
+            {
+              populate: ['createdBy', 'lastUpdatedBy', 'assignedTo'],
+              refresh: true,
+            },
+          )
+        : null;
+      if (!t) throw new NotFoundException('Ticket not found');
 
-    if (!ticket) {
-      throw new NotFoundException('Ticket not found');
-    }
-
-    ticket.assignedTo = admin;
-    ticket.status = TicketStatus.IN_PROGRESS;
-    await this.em.flush();
-
-    await this.em.populate(ticket, ['assignedTo']);
+      if (
+        t.status === TicketStatus.RESOLVED ||
+        t.status === TicketStatus.CLOSED
+      ) {
+        throw new ConflictException({
+          code: 'TICKET_CLOSED',
+          message: `A ${t.status.toLowerCase()} ticket can't be assigned`,
+        });
+      }
+      if (t.assignedTo && t.assignedTo.id !== admin.id) {
+        throw new ConflictException({
+          code: 'ALREADY_ASSIGNED',
+          message: `This ticket is already being handled by ${t.assignedTo.firstName} ${t.assignedTo.lastName}`,
+          assignee: {
+            id: t.assignedTo.id,
+            name: `${t.assignedTo.firstName} ${t.assignedTo.lastName}`,
+          },
+        });
+      }
+      if (t.assignedTo?.id !== admin.id) {
+        t.assignedTo = admin;
+        t.status = TicketStatus.IN_PROGRESS;
+        await tem.flush();
+      }
+      return t;
+    });
 
     return {
       id: ticket.id,
@@ -267,9 +303,9 @@ export class SupportService {
         profileImage: ticket.createdBy.profileImage,
       },
       assignedTo: {
-        id: ticket.assignedTo.id,
-        firstName: ticket.assignedTo.firstName,
-        lastName: ticket.assignedTo.lastName,
+        id: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
       },
       lastUpdatedBy: ticket.lastUpdatedBy
         ? {
@@ -280,6 +316,33 @@ export class SupportService {
           }
         : null,
     };
+  }
+
+  /** Give a ticket back to the queue. Only its current owner can do this. */
+  async unassignTicket(ticketId: number, admin: Admin) {
+    await this.em.transactional(async (tem) => {
+      await tem.execute(
+        'select id from support_ticket where id = ? for update',
+        [ticketId],
+      );
+      const t = await tem.findOne(
+        SupportTicket,
+        { id: ticketId },
+        { populate: ['assignedTo'], refresh: true },
+      );
+      if (!t) throw new NotFoundException('Ticket not found');
+      if (!t.assignedTo) return; // already in the queue
+      if (t.assignedTo.id !== admin.id) {
+        throw new ConflictException({
+          code: 'NOT_ASSIGNEE',
+          message: 'Only the assigned admin can unassign this ticket',
+        });
+      }
+      t.assignedTo = undefined;
+      if (t.status === TicketStatus.IN_PROGRESS) t.status = TicketStatus.OPEN;
+      await tem.flush();
+    });
+    return this.getTicket(ticketId);
   }
 
   async updateTicket(

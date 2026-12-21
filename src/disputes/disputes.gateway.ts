@@ -6,6 +6,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
+import { corsOriginCheck } from 'src/common/allowed-origins';
 import { Namespace, Server, Socket } from 'socket.io';
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -20,7 +21,7 @@ interface AuthedSocket extends Socket {
 }
 
 /** Party-facing namespace. Admin tokens are rejected: parties only. */
-@WebSocketGateway({ cors: { origin: '*' }, namespace: '/disputes' })
+@WebSocketGateway({ cors: { origin: corsOriginCheck }, namespace: '/disputes' })
 export class DisputesGateway implements OnGatewayInit {
   private readonly logger = new Logger(DisputesGateway.name);
 

@@ -597,7 +597,8 @@
             "OVERCHARGED",
             "NO_SHOW",
             "DAMAGE",
-            "PAYMENT_NOT_RELEASED"
+            "PAYMENT_NOT_RELEASED",
+            "OTHER"
           ],
           "mappedType": "enum"
         },
@@ -3091,6 +3092,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "string"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         }
       },
       "name": "payments",

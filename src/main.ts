@@ -7,19 +7,42 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import * as cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { allowedOrigins } from './common/allowed-origins';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ResponseInterceptor } from './response/response.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Behind a reverse proxy the client IP comes from X-Forwarded-For; without
+  // this every user shares the proxy's IP and the rate limiter. Set
+  // TRUST_PROXY_HOPS to the number of proxies in front of the app (0 = none).
+  const hops = Number(
+    process.env.TRUST_PROXY_HOPS ??
+      (process.env.NODE_ENV === 'production' ? 1 : 0),
+  );
+  if (hops > 0) app.set('trust proxy', hops);
+
+  // CSP is off: this API only serves JSON (and Swagger UI, which needs inline
+  // scripts). The other helmet defaults (HSTS, nosniff, frame options…) stay on.
+  app.use(helmet({ contentSecurityPolicy: false }));
 
   app.useLogger(new Logger());
 
   app.use(cookieParser());
 
   app.enableCors({
-    origin: [process.env.FRONTEND_URL, process.env.ADMIN_URL],
+    origin: allowedOrigins(),
     credentials: true, // 👈 allow cookies
-    allowedHeaders: ['Content-Type', 'Authorization'], // Allow Authorization header
+    // Idempotency-Key is required by POST /admin/disputes/:id/actions/resolve;
+    // a header missing from this list makes the browser block the preflight.
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Idempotency-Key',
+      'X-Requested-With',
+    ],
     exposedHeaders: ['Set-Cookie'],
   });
 

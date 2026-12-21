@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Controller,
   Post,
@@ -30,6 +31,7 @@ export class AdminController {
   ) {}
 
   @ResponseMessage('Admin login successful!')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('login')
   adminLogin(
     @Body() adminLoginDto: AdminLoginDto,
@@ -40,6 +42,7 @@ export class AdminController {
   }
 
   @ResponseMessage('2FA verification successful!')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('2fa/verify-login')
   verify2FALogin(
     @Body() verify2FALoginDto: Verify2FALoginDto,

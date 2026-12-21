@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Controller,
   Post,
@@ -24,6 +25,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @ResponseMessage('Login successful!')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   login(
     @Body() createAuthDto: CreateAuthDto,
@@ -34,6 +36,7 @@ export class AuthController {
   }
 
   @ResponseMessage('Sign up successful!')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
   register(
     @Body() signUpDto: CreateUserDto,
@@ -50,18 +53,21 @@ export class AuthController {
   }
 
   @ResponseMessage('OTP sent to your email')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('forgot-password')
   forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.forgotPassword(forgotPasswordDto);
   }
 
   @ResponseMessage('OTP verified successfully')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('verify-otp')
   verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
   @ResponseMessage('Password reset successful')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('reset-password')
   resetPassword(
     @Body() resetPasswordDto: ResetPasswordDto,

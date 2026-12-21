@@ -8,6 +8,7 @@ import {
   ConnectedSocket,
   MessageBody,
 } from '@nestjs/websockets';
+import { corsOriginCheck } from 'src/common/allowed-origins';
 import { Namespace, Server, Socket } from 'socket.io';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -27,7 +28,7 @@ interface AuthenticatedSocket extends Socket {
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: corsOriginCheck,
   },
   namespace: '/support',
 })

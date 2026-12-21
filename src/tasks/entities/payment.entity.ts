@@ -12,6 +12,16 @@ export enum PaymentStatus {
   FAILED = 'FAILED',
 }
 
+/**
+ * Statuses in which funds are paid in and still held by the platform.
+ * verifyPayment() marks a verified payment COMPLETED (ESCROWED is the newer
+ * name), so both mean "in escrow".
+ */
+export const IN_ESCROW_STATUSES = [
+  PaymentStatus.ESCROWED,
+  PaymentStatus.COMPLETED,
+];
+
 @Entity({ tableName: 'payments' })
 export class Payment {
   @PrimaryKey()
@@ -43,6 +53,14 @@ export class Payment {
 
   @Property({ onCreate: () => new Date() })
   createdAt?: Date;
+
+  @Property({
+    type: 'timestamptz',
+    nullable: true,
+    onCreate: () => new Date(),
+    onUpdate: () => new Date(),
+  })
+  updatedAt?: Date;
 
   @Property({ nullable: true })
   escrowedAt?: Date;

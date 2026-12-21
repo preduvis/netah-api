@@ -9,7 +9,7 @@ import { CreateTaskDto, TaskStatusEnum } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { CreateTaskCategoryDto } from './dto/create-task-category.dto';
 import { InjectRepository } from '@mikro-orm/nestjs';
-import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
+import { EntityManager, EntityRepository, raw } from '@mikro-orm/postgresql';
 import { TaskCategory } from './entities/task-category.entity';
 import { Task } from './entities/task.entity';
 import { User } from 'src/users/entities/user.entity';
@@ -25,7 +25,11 @@ import {
   NegotiationRole,
   TaskBidNegotiation,
 } from './entities/task-bid-negotiation.entity';
-import { Payment, PaymentStatus } from './entities/payment.entity';
+import {
+  IN_ESCROW_STATUSES,
+  Payment,
+  PaymentStatus,
+} from './entities/payment.entity';
 import { SystemSettings } from './entities/system-settings.entity';
 import { NotificationType } from './entities/notification.entity';
 import { NotificationsService } from 'src/notifications/notifications.service';
@@ -2076,10 +2080,14 @@ export class TasksService {
     }
 
     if (options?.search) {
+      // Escape LIKE wildcards so "50%" or "a_b" match literally.
+      const pattern = `%${options.search.replace(/[\\%_]/g, '\\$&')}%`;
       filter.$or = [
-        { title: { $ilike: `%${options.search}%` } },
-        { description: { $ilike: `%${options.search}%` } },
-        { publicId: { $ilike: `%${options.search}%` } },
+        { title: { $ilike: pattern } },
+        { description: { $ilike: pattern } },
+        // public_id is a uuid column: ILIKE needs a text cast (also allows
+        // searching by a partial id).
+        { [raw((alias) => `${alias}.public_id::text`)]: { $ilike: pattern } },
       ];
     }
 
@@ -3130,6 +3138,12 @@ export class TasksService {
     if (payment.status === PaymentStatus.ON_HOLD) {
       throw new BadRequestException(
         'Payment is frozen by an open dispute. Resolve the dispute instead.',
+      );
+    }
+
+    if (!IN_ESCROW_STATUSES.includes(payment.status)) {
+      throw new BadRequestException(
+        `Only a payment held in escrow can be refunded. Current status: ${payment.status}`,
       );
     }
 

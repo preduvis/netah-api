@@ -123,9 +123,9 @@ export class Migration20261202150000_AddDisputes extends Migration {
     this.addSql(`drop table if exists "dispute_statement" cascade;`);
     this.addSql(`drop table if exists "dispute" cascade;`);
 
-    // Frozen escrow goes back to ESCROWED before the new status is removed.
+    // Frozen escrow goes back to COMPLETED (what verifyPayment sets) before the new status is removed.
     this.addSql(
-      `update "payments" set "status" = 'ESCROWED' where "status" = 'ON_HOLD';`,
+      `update "payments" set "status" = 'COMPLETED' where "status" = 'ON_HOLD';`,
     );
     this.addSql(
       `alter table "payments" drop constraint if exists "payments_status_check";`,

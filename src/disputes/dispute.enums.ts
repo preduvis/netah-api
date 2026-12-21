@@ -19,6 +19,7 @@ export enum DisputeReason {
   NO_SHOW = 'NO_SHOW',
   DAMAGE = 'DAMAGE',
   PAYMENT_NOT_RELEASED = 'PAYMENT_NOT_RELEASED',
+  OTHER = 'OTHER',
 }
 
 export const POSTER_REASONS = [
@@ -27,8 +28,12 @@ export const POSTER_REASONS = [
   DisputeReason.OVERCHARGED,
   DisputeReason.DAMAGE,
   DisputeReason.NO_SHOW,
+  DisputeReason.OTHER,
 ];
-export const RUNNER_REASONS = [DisputeReason.PAYMENT_NOT_RELEASED];
+export const RUNNER_REASONS = [
+  DisputeReason.PAYMENT_NOT_RELEASED,
+  DisputeReason.OTHER,
+];
 
 export enum DisputeSeverity {
   LOW = 'LOW',
